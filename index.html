@@ -19,11 +19,14 @@ button.main{background:var(--accent);color:#fff;text-align:center;font-weight:70
 button.main:disabled{opacity:.45}
 button.sub{text-align:center}
 .ex{font-size:.9rem;margin-top:8px;opacity:.85}
+#who{display:flex;gap:8px;margin-bottom:12px;align-items:center}
+#who button{text-align:center}
 #score{font-size:1.6rem;font-weight:700;text-align:center}
 </style>
 </head>
 <body>
 <h1 id="title">小テスト</h1>
+<div id="who" hidden></div>
 <div id="score" hidden></div>
 <div id="list">読み込み中…</div>
 <div id="foot" hidden>
@@ -46,17 +49,35 @@ button.sub{text-align:center}
     if(!/^[a-z0-9]{6}$/.test(data.id)||!Array.isArray(data.q)||!data.q.length)throw 0;
   }catch(e){return fail('URLが途中で切れているか壊れています。もう一度送ってもらってください。')}
 
-  const n=data.q.length, key='quiz:'+data.id;
-  let answers=Array(n).fill(0), done=false;
-  try{const s=JSON.parse(localStorage.getItem(key));if(s&&s.a.length===n){answers=s.a;done=s.done}}catch(e){}
+  const n=data.q.length, family=!!data.f, people={c:'子',f:'父',m:'母'};
+  // 新しいアプリのURLは回答者を選ぶ。以前のURLは1人分のまま
+  let who=family?null:'', answers=Array(n).fill(0), done=false, key='quiz:'+data.id;
+  function load(w){
+    who=w;key='quiz:'+data.id+(w?':'+w:'');answers=Array(n).fill(0);done=false;
+    try{const s=JSON.parse(localStorage.getItem(key));if(s&&s.a.length===n){answers=s.a;done=s.done}}catch(e){}
+  }
+  if(!family)load('');
   const save=()=>{try{localStorage.setItem(key,JSON.stringify({a:answers,done}))}catch(e){}};
   const score=()=>data.q.filter((q,i)=>answers[i]===q[2]+1).length;
-  const result=()=>`小テストの結果 ${score()}/${n}(${data.t})\nQZ1.${data.id}.${answers.join('')}`;
+  const result=()=>`小テストの結果 ${family?people[who]+' ':''}${score()}/${n}(${data.t})\n${family?`QZ2.${data.id}.${who}`:`QZ1.${data.id}`}.${answers.join('')}`;
 
   $('title').textContent=data.t+'(全'+n+'問)';
   const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
+  function renderWho(){
+    if(!family)return;
+    $('who').hidden=false;$('who').textContent='';
+    for(const [w,name] of Object.entries(people)){
+      const b=el('button',name);b.type='button';b.setAttribute('aria-pressed',who===w);
+      b.onclick=()=>{load(w);$('copy').textContent='結果をコピー';render()};
+      $('who').append(b);
+    }
+  }
   function render(){
+    renderWho();
     $('list').textContent='';
+    $('foot').hidden=who===null;
+    $('score').hidden=true;
+    if(who===null){$('list').textContent='回答する人を選んでください。';return}
     data.q.forEach(([text,choices,correct,explain],i)=>{
       const box=el('div',null,'q');
       const mark=done?(answers[i]===correct+1?'○ ':'× '):'';
@@ -88,7 +109,6 @@ button.sub{text-align:center}
     try{await navigator.clipboard.writeText(result());$('copy').textContent='コピーしました'}
     catch(e){prompt('この文字をコピーしてください',result())}
   };
-  $('foot').hidden=false;
   render();
 })();
 </script>
